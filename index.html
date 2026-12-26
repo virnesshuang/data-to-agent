@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data-to-Agent — Turn Your Data into a Customer Service Agent</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f4f5f7; color: #222; }
+  header { background: #263c6e; color: #fff; padding: 20px 28px; }
+  header h1 { font-size: 22px; }
+  header p { opacity: .85; font-size: 14px; margin-top: 4px; }
+  main { display: flex; gap: 16px; padding: 16px; max-width: 1200px; margin: 0 auto; align-items: flex-start; }
+  .panel { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .left { flex: 1; min-width: 320px; }
+  .right { flex: 1; min-width: 320px; display: flex; flex-direction: column; height: 640px; }
+  h2 { font-size: 16px; margin-bottom: 10px; }
+  label { font-size: 13px; color: #555; display: block; margin: 10px 0 4px; }
+  input[type=text], textarea { width: 100%; border: 1px solid #ccd; border-radius: 6px; padding: 8px; font-size: 14px; font-family: inherit; }
+  textarea { resize: vertical; }
+  button { background: #263c6e; color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  button.ghost { background: #e8ebf2; color: #263c6e; }
+  button.danger { background: #f3e2e2; color: #a33; }
+  button:hover { opacity: .9; }
+  .entry { border: 1px solid #e3e6ee; border-radius: 8px; padding: 10px; margin-top: 10px; }
+  .entry b { font-size: 14px; }
+  .entry p { font-size: 13px; color: #444; white-space: pre-wrap; margin: 4px 0 8px; }
+  #chat { flex: 1; overflow-y: auto; border: 1px solid #e3e6ee; border-radius: 8px; padding: 12px; background: #fafbfc; }
+  .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; margin: 6px 0; font-size: 14px; white-space: pre-wrap; line-height: 1.5; }
+  .msg.user { background: #263c6e; color: #fff; margin-left: auto; }
+  .msg.bot { background: #eef1f6; }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row input { flex: 1; }
+  .hint { font-size: 12px; color: #888; margin-top: 8px; line-height: 1.6; }
+  @media (max-width: 800px) { main { flex-direction: column; } .right { height: 520px; width: 100%; } .left { width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Data-to-Agent</h1>
+  <p>Drop in your data — it becomes a customer service agent that knows only your data.</p>
+</header>
+<main>
+  <section class="panel left">
+    <h2>1. Your Data</h2>
+    <label>Agent name</label>
+    <input type="text" id="agentName" value="Support">
+    <label>Entry title (e.g. a question or topic)</label>
+    <input type="text" id="title" placeholder="How do I get a refund?">
+    <label>Entry content (the answer / facts)</label>
+    <textarea id="content" rows="4" placeholder="You can request a full refund within 30 days of purchase..."></textarea>
+    <div class="row">
+      <button id="addBtn">Add entry</button>
+      <button class="ghost" id="sampleBtn">Load sample data</button>
+      <button class="danger" id="clearBtn">Clear all</button>
+    </div>
+    <div id="entries"></div>
+    <p class="hint">Entries are stored in your browser (localStorage). Nothing leaves this page.</p>
+  </section>
+
+  <section class="panel right">
+    <h2>2. Talk to Your Agent</h2>
+    <div id="chat"></div>
+    <div class="row">
+      <input type="text" id="ask" placeholder="Ask a question...">
+      <button id="sendBtn">Send</button>
+    </div>
+    <p class="hint">Rules built in: answers come only from your data; unknown questions are handed to a human; the agent never claims to be human and admits it is an AI assistant when asked.</p>
+  </section>
+</main>
+
+<script>
+const LS_KEY = "dataToAgent.entries.v1";
+let entries = [];
+try { entries = JSON.parse(localStorage.getItem(LS_KEY) || "[]"); } catch (e) { entries = []; }
+
+const $ = id => document.getElementById(id);
+
+function save() { localStorage.setItem(LS_KEY, JSON.stringify(entries)); }
+
+function renderEntries() {
+  const box = $("entries");
+  box.innerHTML = "";
+  entries.forEach((e, i) => {
+    const div = document.createElement("div");
+    div.className = "entry";
+    const b = document.createElement("b"); b.textContent = e.title;
+    const p = document.createElement("p"); p.textContent = e.content;
+    const del = document.createElement("button"); del.className = "danger"; del.textContent = "Delete";
+    del.onclick = () => { entries.splice(i, 1); save(); renderEntries(); };
+    div.append(b, p, del);
+    box.appendChild(div);
+  });
+}
+
+$("addBtn").onclick = () => {
+  const t = $("title").value.trim(), c = $("content").value.trim();
+  if (!t || !c) { alert("Please fill in both title and content."); return; }
+  entries.push({ title: t, content: c });
+  $("title").value = ""; $("content").value = "";
+  save(); renderEntries();
+};
+
+$("clearBtn").onclick = () => { if (confirm("Delete all entries?")) { entries = []; save(); renderEntries(); } };
+
+$("sampleBtn").onclick = () => {
+  entries = [
+    { title: "How do I get a refund?", content: "You can request a full refund within 30 days of purchase. Go to Orders > Refund > Submit, and the money returns to your original payment method in 5-7 business days." },
+    { title: "What are your support hours?", content: "Our online support is available Monday to Friday, 9:00-18:00 (GMT+8). This agent answers basic questions 24/7." },
+    { title: "How much is shipping?", content: "Standard shipping is free for orders over $50. Below that, a flat $5 fee applies. Delivery takes 2-4 business days." }
+  ];
+  save(); renderEntries();
+};
+
+// --- Retrieval: character bigrams (works for CJK) + latin words ---
+function tokens(text) {
+  const t = (text || "").toLowerCase();
+  const set = new Set();
+  const words = t.match(/[a-z0-9]+/g) || [];
+  words.forEach(w => set.add(w));
+  const cjk = t.replace(/[^一-鿿぀-ヿ가-힯]/g, "");
+  for (let i = 0; i < cjk.length - 1; i++) set.add(cjk.slice(i, i + 2));
+  for (let i = 0; i < cjk.length; i++) set.add(cjk[i]);
+  return set;
+}
+
+function answer(q) {
+  const name = $("agentName").value.trim() || "Support";
+  // Identity rule: never claim to be human; admit AI when asked directly.
+  if (/(are you (a )?(human|real person|robot|ai|bot)|you are (an? )?(ai|robot|bot)|真人|機器人|你是誰)/i.test(q)) {
+    return "I am an AI customer service assistant set up by the team. I answer based on the information they provided. If you need a human, I can pass your question along.";
+  }
+  if (!entries.length) return "There is no data yet. Please add some entries on the left first.";
+  const qt = tokens(q);
+  let best = null, bestScore = 0;
+  for (const e of entries) {
+    const et = tokens(e.title + " " + e.content);
+    let hit = 0;
+    qt.forEach(tok => { if (et.has(tok)) hit++; });
+    const score = hit / Math.max(qt.size, 1);
+    if (score > bestScore) { bestScore = score; best = e; }
+  }
+  if (best && bestScore >= 0.18) return best.content;
+  return "Sorry, I could not find that in the information I have. I will hand your question to a human colleague — please leave your contact details and we will get back to you.";
+}
+
+function addMsg(text, who) {
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.textContent = text;
+  $("chat").appendChild(div);
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+
+function send() {
+  const q = $("ask").value.trim();
+  if (!q) return;
+  $("ask").value = "";
+  addMsg(q, "user");
+  setTimeout(() => addMsg(answer(q), "bot"), 250);
+}
+
+$("sendBtn").onclick = send;
+$("ask").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+
+renderEntries();
+addMsg("Hi, I am your support agent. Ask me anything about the data on the left.", "bot");
+</script>
+</body>
+</html>
